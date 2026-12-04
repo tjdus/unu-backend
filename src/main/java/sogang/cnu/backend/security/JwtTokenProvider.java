@@ -13,8 +13,10 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import javax.crypto.SecretKey;
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -29,6 +31,10 @@ public class JwtTokenProvider {
     private static final String REFRESH_TOKEN_TYPE = "refresh";
     private static final String SIGNUP_TOKEN_TYPE = "signup";
     private static final String APPLICATION_TOKEN_TYPE = "application";
+    // 세션 무효화용 클레임: 회원의 토큰 버전, 로그인 세션 id, 최초 로그인 시각(epoch 초)
+    private static final String VERSION_CLAIM = "ver";
+    private static final String SESSION_CLAIM = "sid";
+    private static final String AUTH_TIME_CLAIM = "authTime";
     private static final long APPLICATION_TOKEN_EXPIRE_TIME = 1800000L; // 30 minutes
 
     @Value("${jwt.secret}")
@@ -74,12 +80,19 @@ public class JwtTokenProvider {
         return new UsernamePasswordAuthenticationToken(principal, token, authorities);
     }
 
-    public String generateAccessToken(UUID id, List<String> roles) {
-        return generateToken(id, roles, accessTokenExpireTime, ACCESS_TOKEN_TYPE);
+    public String generateAccessToken(UUID id, List<String> roles, int tokenVersion, UUID sessionId) {
+        return generateToken(id, roles, accessTokenExpireTime, ACCESS_TOKEN_TYPE, Map.of(
+                VERSION_CLAIM, tokenVersion,
+                SESSION_CLAIM, sessionId.toString()
+        ));
     }
 
-    public String generateRefreshToken(UUID id) {
-        return generateToken(id, List.of(), refreshTokenExpireTime, REFRESH_TOKEN_TYPE);
+    public String generateRefreshToken(UUID id, int tokenVersion, UUID sessionId, Instant authTime) {
+        return generateToken(id, List.of(), refreshTokenExpireTime, REFRESH_TOKEN_TYPE, Map.of(
+                VERSION_CLAIM, tokenVersion,
+                SESSION_CLAIM, sessionId.toString(),
+                AUTH_TIME_CLAIM, authTime.getEpochSecond()
+        ));
     }
 
     public String generateSignupToken(UUID invitationId) {
@@ -93,7 +106,7 @@ public class JwtTokenProvider {
     }
 
     public String generateApplicationToken(UUID applicationId) {
-        return generateToken(applicationId, List.of(), APPLICATION_TOKEN_EXPIRE_TIME, APPLICATION_TOKEN_TYPE);
+        return generateToken(applicationId, List.of(), APPLICATION_TOKEN_EXPIRE_TIME, APPLICATION_TOKEN_TYPE, Map.of());
     }
 
     public boolean isApplicationTokenFor(String token, UUID applicationId) {
@@ -111,13 +124,15 @@ public class JwtTokenProvider {
         return SIGNUP_TOKEN_TYPE.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
     }
 
-    private String generateToken(UUID id, List<String> roles, long expireTime, String tokenType) {
+    private String generateToken(UUID id, List<String> roles, long expireTime, String tokenType,
+                                 Map<String, Object> extraClaims) {
         long now = System.currentTimeMillis();
         Date expiration = new Date(now + expireTime);
 
         Claims claims = Jwts.claims().setSubject(String.valueOf(id));
         claims.put(ROLES_CLAIM, roles);
         claims.put(TOKEN_TYPE_CLAIM, tokenType);
+        claims.putAll(extraClaims);
 
         return Jwts.builder()
                 .setClaims(claims)
@@ -129,6 +144,29 @@ public class JwtTokenProvider {
 
     public String getIdFromToken(String token) {
         return getClaims(token).getSubject();
+    }
+
+    /** 토큰에 담긴 회원 토큰 버전. 이 기능 도입 전에 발급된 토큰이면 null. */
+    public Integer getTokenVersion(String token) {
+        Object value = getClaims(token).get(VERSION_CLAIM);
+        return value instanceof Number number ? number.intValue() : null;
+    }
+
+    /** 로그인 세션 id. 없거나 형식이 틀리면 null. */
+    public UUID getSessionId(String token) {
+        Object value = getClaims(token).get(SESSION_CLAIM);
+        if (!(value instanceof String text)) return null;
+        try {
+            return UUID.fromString(text);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** 최초 로그인 시각. refresh 토큰에만 있다. */
+    public Instant getAuthTime(String token) {
+        Object value = getClaims(token).get(AUTH_TIME_CLAIM);
+        return value instanceof Number number ? Instant.ofEpochSecond(number.longValue()) : null;
     }
 
     public boolean isRefreshToken(String token) {

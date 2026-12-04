@@ -263,12 +263,11 @@ public class ApplicationService {
                         query.getName(), query.getEmail(), RecruitmentType.NEW_MEMBER)
                 .orElseThrow(() -> new NotFoundException("Application not found"));
         // 비밀번호 검증 전 단계이므로 존재 확인에 필요한 최소 정보만 반환한다.
-        // 답변/학번/전화번호 등은 /verify(비밀번호 필요)에서만 노출된다.
+        // 진행 상태(합격 여부 등)와 답변/학번/전화번호는 /verify(비밀번호 필요)에서만 노출된다.
         return ApplicationLookupResponse.builder()
                 .id(application.getId())
                 .name(application.getName())
                 .email(application.getEmail())
-                .status(application.getStatus() != null ? application.getStatus().name() : null)
                 .createdAt(application.getCreatedAt() != null ? application.getCreatedAt().toString() : null)
                 .build();
     }

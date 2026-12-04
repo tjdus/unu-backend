@@ -7,24 +7,20 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
-import sogang.cnu.backend.user.MemberStatus;
-import sogang.cnu.backend.user.UserRepository;
-
 import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider jwtTokenProvider;
-    private final UserRepository userRepository;
+    private final SessionValidator sessionValidator;
 
     private final List<String> whiteList = List.of(
             "/public/", "/api/auth/signup", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout"
     );
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, SessionValidator sessionValidator) {
         this.jwtTokenProvider = jwtTokenProvider;
-        this.userRepository = userRepository;
+        this.sessionValidator = sessionValidator;
     }
 
     @Override
@@ -39,7 +35,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = resolveToken(request);
         if (token != null && jwtTokenProvider.validateToken(token) && jwtTokenProvider.isAccessToken(token)) {
-            if (!isActiveUser(token)) {
+            // 탈퇴·비밀번호/권한 변경·로그아웃으로 무효가 된 토큰이면 401을 돌려 클라이언트가 재발급을 시도하게 한다.
+            if (!sessionValidator.isCurrent(token)) {
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.setContentType("text/plain;charset=UTF-8");
                 response.getWriter().write("로그인이 필요한 요청입니다.");
@@ -63,14 +60,5 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isWhiteListed(String uri) {
         return whiteList.stream().anyMatch(uri::startsWith);
-    }
-
-    private boolean isActiveUser(String token) {
-        try {
-            UUID userId = UUID.fromString(jwtTokenProvider.getIdFromToken(token));
-            return userRepository.existsByIdAndMemberStatusNot(userId, MemberStatus.REMOVED);
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
     }
 }

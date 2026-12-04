@@ -21,16 +21,15 @@ public class UserAuditorMapper {
                     .map(user -> AuditorDto.builder()
                             .id(user.getId())
                             .name(user.getName())
-                            .username(user.getUsername())
-                            .studentId(user.getStudentId())
                             .githubId(user.getGithubId())
                             .build())
                     .orElseGet(() -> AuditorDto.builder()
                             .id(id)
                             .build());
         } catch (IllegalArgumentException e) {
+            // UUID가 아닌 감사값(예: 시스템 작업)은 표시 이름으로만 내려준다.
             return AuditorDto.builder()
-                    .username(auditorId)
+                    .name(auditorId)
                     .build();
         }
     }

@@ -21,6 +21,10 @@ public interface UserRepository extends JpaRepository<User, UUID>, QuerydslPredi
     Optional<User> findByUsername(String username);
     boolean existsByIdAndMemberStatusNot(UUID id, MemberStatus memberStatus);
 
+    /** 탈퇴하지 않은 회원의 현재 토큰 버전. 탈퇴했거나 없으면 비어 있다. */
+    @Query("select coalesce(u.tokenVersion, 0) from User u where u.id = :id and u.memberStatus <> :removed")
+    Optional<Integer> findActiveTokenVersion(@Param("id") UUID id, @Param("removed") MemberStatus removed);
+
     boolean existsByUsername(String username);
     boolean existsByStudentId(String studentId);
     boolean existsByEmail(String email);

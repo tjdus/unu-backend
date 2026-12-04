@@ -15,6 +15,6 @@ public class ApplicationLookupResponse {
     private UUID id;
     private String name;
     private String email;
-    private String status;
+    // 합격·불합격·취소 같은 진행 상태는 비밀번호 확인(/verify) 뒤에만 보여준다.
     private String createdAt;
 }

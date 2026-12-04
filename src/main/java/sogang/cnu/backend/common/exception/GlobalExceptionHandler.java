@@ -43,6 +43,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<?> handleTooManyRequests(TooManyRequestsException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(e.getMessage());
+    }
+
     @ExceptionHandler(ReservationConflictException.class)
     public ResponseEntity<?> handleReservationConflict(ReservationConflictException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());

@@ -60,8 +60,10 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        // refresh 토큰은 stateless라 서버 revoke는 없고, HttpOnly 쿠키만 만료시켜 제거한다.
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        // 세션을 서버에서 폐기한 뒤 HttpOnly 쿠키도 만료시켜 제거한다.
+        authService.logout(refreshToken);
         ResponseCookie expired = buildRefreshCookie("", 0);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, expired.toString())
@@ -92,7 +94,6 @@ public class AuthController {
 
     @GetMapping("/me")
     public ResponseEntity<UserInfoResponseDto> getCurrentUserInfo(@CurrentUser CustomUserDetails user) {
-        System.out.println(user.getId());
         UserInfoResponseDto response = authService.getUserInfo(user.getId());
         return ResponseEntity.ok(response);
     }
@@ -103,9 +104,10 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
+    // 다른 기기의 로그인은 끊기고, 이 기기는 응답의 새 토큰·쿠키로 계속 로그인 상태를 유지한다.
     @PatchMapping("/me/password")
-    public ResponseEntity<String> changePassword(@CurrentUser CustomUserDetails user, @RequestBody PasswordUpdateRequestDto request) {
-        authService.updatePassword(user.getId(), request);
-        return ResponseEntity.ok("비밀번호가 성공적으로 변경되었습니다.");
+    public ResponseEntity<LoginResponseDto> changePassword(@CurrentUser CustomUserDetails user, @RequestBody PasswordUpdateRequestDto request) {
+        AuthResult result = authService.updatePassword(user.getId(), request);
+        return authResponse(result);
     }
 }

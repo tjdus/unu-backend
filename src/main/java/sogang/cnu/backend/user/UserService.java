@@ -130,6 +130,8 @@ public class UserService {
                 .map(role -> UserRole.builder().user(user).role(role).build())
                 .collect(Collectors.toList());
         user.getUserRoles().addAll(userRoles);
+        // 토큰에 담긴 권한이 바로 바뀌도록 기존 로그인을 모두 끊는다(다시 로그인하면 새 권한이 담긴다).
+        user.invalidateSessions();
         // flush 해야 UserRole의 생성 id가 발급된다. 없으면 응답의 userRoles[].id가 전부 null이다.
         entityManager.flush();
 
